@@ -1,8 +1,24 @@
-FROM photon:4.0
+FROM cr.loongnix.cn/loongson/loongnix-server:8.4
 
 ENV PGDATA /var/lib/postgresql/data
 
-RUN tdnf install -y shadow gzip postgresql13 findutils bc >> /dev/null \
+# 安装 postgresql13
+RUN dnf makecache \
+    && dnf install -y wget \
+	&& dnf install -y cyrus-sasl-lib-2.1.27-5.2.lns8.loongarch64 glibc-2.28-30.9.lns8.loongarch64 keyutils-libs-1.5.10-6.lns8.loongarch64 krb5-libs-1.18.2-14.2.lns8.loongarch64 libcom_err-1.45.6-1.lns8.loongarch64 libedit-3.1-23.20170329cvs.lns8.loongarch64 libpq-13.3-1.0.1.lns8.loongarch64 libselinux-2.9-5.0.3.lns8.loongarch64 libuuid-2.32.1-27.0.1.lns8.loongarch64 libxcrypt-4.1.1-4.1.lns8.loongarch64 libxml2-2.9.7-9.0.3.lns8.2.loongarch64 libxslt-1.1.32-6.0.1.lns8.loongarch64 ncurses-libs-6.1-7.20180224.0.1.lns8.loongarch64 openldap-2.4.46-17.0.1.lns8.loongarch64 openssl-libs-1.1.1g-16.7.lns8.loongarch64 pcre2-10.32-2.0.1.lns8.loongarch64 perl-libs-5.26.3-419.0.2.lns8.loongarch64 python3-libs-3.6.8-37.0.3.lns8.loongarch64 tcl-8.6.8-2.lns8.loongarch64 xz-libs-5.2.4-3.lns8.loongarch64 zlib-1.2.11-17.2.lns8.loongarch64 \ 
+	&& wget https://cloud.loongnix.cn/releases/loongarch64abi1/postgres/postgres/13.22/postgres-13.22.tar.gz \
+	&& tar xf postgres-13.22.tar.gz --strip-components=2 -C /usr \
+	&& rm -rf postgres-13.22.tar.gz \
+	&& dnf remove -y wget \
+	&& dnf clean all
+
+RUN find /usr -name 'postgresql.conf.sample'
+
+# 这里需要删除 systemd-coredump 和 input
+RUN dnf makecache \
+    && dnf install -y shadow-utils gzip  findutils bc \
+    && userdel systemd-coredump \
+    && groupdel input \
     && groupadd -r postgres --gid=999 \
     && useradd -m -r -g postgres --uid=999 postgres \
     && mkdir -p /docker-entrypoint-initdb.d \
@@ -10,8 +26,8 @@ RUN tdnf install -y shadow gzip postgresql13 findutils bc >> /dev/null \
     && chown -R postgres:postgres /run/postgresql \
     && chmod 2777 /run/postgresql \
     && mkdir -p "$PGDATA" && chown -R postgres:postgres "$PGDATA" && chmod 777 "$PGDATA" \
-    && sed -i "s|#listen_addresses = 'localhost'.*|listen_addresses = '*'|g" /usr/pgsql/13/share/postgresql/postgresql.conf.sample \
-    && sed -i "s|#unix_socket_directories = '/tmp'.*|unix_socket_directories = '/run/postgresql'|g" /usr/pgsql/13/share/postgresql/postgresql.conf.sample \
-    && tdnf clean all
+    && sed -i "s|#listen_addresses = 'localhost'.*|listen_addresses = '*'|g" /usr/share/postgresql/postgresql.conf.sample \
+    && sed -i "s|#unix_socket_directories = '/tmp'.*|unix_socket_directories = '/run/postgresql'|g" /usr/share/postgresql/postgresql.conf.sample \
+    && dnf clean all
 
-RUN tdnf erase -y toybox && tdnf install -y util-linux net-tools
+RUN dnf erase -y toybox && dnf install -y util-linux net-tools

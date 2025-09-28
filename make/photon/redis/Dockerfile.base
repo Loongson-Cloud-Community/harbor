@@ -1,3 +1,17 @@
-FROM photon:4.0
+FROM cr.loongnix.cn/loongson/loongnix-server:8.4
 
-RUN tdnf install -y redis && tdnf clean all
+# 1. 删除 uid=999 gid=999
+# 2. 删除 redis-user(uid=)
+# 3. 新增 redis
+RUN set -ex; \
+    dnf makecache \
+    && dnf install -y redis >/dev/null \
+    && dnf clean all
+
+RUN set -ex; \
+    userdel systemd-coredump \
+    && groupdel input \
+    && userdel redis \
+    && groupadd -r redis --gid=999 \
+    && useradd -m -r -g redis --uid=999 redis \
+    && find / -xdev -uid 998 -print0 2>/dev/null | xargs -0 chown redis:redis

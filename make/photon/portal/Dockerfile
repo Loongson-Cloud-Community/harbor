@@ -1,27 +1,37 @@
 ARG harbor_base_image_version
 ARG harbor_base_namespace
-FROM node:16.18.0 as nodeportal
 
-WORKDIR /build_dir
+# FROM cr.loongnix.cn/library/node:16.17.1-debian as nodeportal
+# 
+# WORKDIR /build_dir
+# 
+# ARG npm_registry=https://registry.npmjs.org
+# 
+# RUN apt-get update \
+#     && apt-get install -y --no-install-recommends python-yaml
+# 
+# COPY ./api/v2.0/swagger.yaml /build_dir/swagger.yaml
+# COPY src/portal /build_dir
+# 
+# ENV NPM_CONFIG_REGISTRY=${npm_registry}
+# RUN npm install --unsafe-perm --verbose
+# RUN npm run generate-build-timestamp
+# RUN node 'node_modules/@angular/cli/bin/ng' build --configuration production
+# RUN python -c 'import sys, yaml, json; y=yaml.load(sys.stdin.read()); print json.dumps(y)' < swagger.yaml > dist/swagger.json
+# 
+# COPY ./LICENSE /build_dir/dist
+# 
+# RUN cd app-swagger-ui && npm install --unsafe-perm
+# RUN cd app-swagger-ui && npm run build
 
-ARG npm_registry=https://registry.npmjs.org
+FROM cr.loongnix.cn/library/debian:buster as nodeportal
 
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends python-yaml
+WORKDIR /
 
-COPY ./api/v2.0/swagger.yaml /build_dir/swagger.yaml
-COPY src/portal /build_dir
-
-ENV NPM_CONFIG_REGISTRY=${npm_registry}
-RUN npm install --unsafe-perm
-RUN npm run generate-build-timestamp
-RUN node --max_old_space_size=2048 'node_modules/@angular/cli/bin/ng' build --configuration production
-RUN python -c 'import sys, yaml, json; y=yaml.load(sys.stdin.read()); print json.dumps(y)' < swagger.yaml > dist/swagger.json
-
-COPY ./LICENSE /build_dir/dist
-
-RUN cd app-swagger-ui && npm install --unsafe-perm
-RUN cd app-swagger-ui && npm run build
+RUN apt update \
+    && apt install -y wget \
+    && wget 'https://cloud.loongnix.cn/releases/loongarch64abi1/goharbor/harbor/2.8.0/harbor-portal_v2.8.0_build_dir.tar.gz' \
+    && tar xf 'harbor-portal_v2.8.0_build_dir.tar.gz'
 
 FROM ${harbor_base_namespace}/harbor-portal-base:${harbor_base_image_version}
 

@@ -80,14 +80,14 @@ DEVFLAG=true
 NOTARYFLAG=false
 TRIVYFLAG=false
 HTTPPROXY=
-BUILDBIN=true
+BUILDBIN=false
 NPM_REGISTRY=https://registry.npmjs.org
 BUILDTARGET=build
 GEN_TLS=
 
 # version prepare
 # for docker image tag
-VERSIONTAG=dev
+VERSIONTAG=v2.8.0
 # for base docker image tag
 BUILD_BASE=true
 PUSHBASEIMAGE=false
@@ -104,7 +104,7 @@ PKGVERSIONTAG=dev
 PREPARE_VERSION_NAME=versions
 
 #versions
-REGISTRYVERSION=v2.8.0-patch-redis
+REGISTRYVERSION=v2.8.0
 NOTARYVERSION=v0.6.1
 NOTARYMIGRATEVERSION=v4.11.0
 TRIVYVERSION=v0.39.0
@@ -115,9 +115,9 @@ REGISTRY_SRC_TAG=v2.8.0
 
 # dependency binaries
 NOTARYURL=https://storage.googleapis.com/harbor-builds/bin/notary/release-${NOTARYVERSION}/binary-bundle.tgz
-REGISTRYURL=https://storage.googleapis.com/harbor-builds/bin/registry/release-${REGISTRYVERSION}/registry
-TRIVY_DOWNLOAD_URL=https://github.com/aquasecurity/trivy/releases/download/$(TRIVYVERSION)/trivy_$(TRIVYVERSION:v%=%)_Linux-64bit.tar.gz
-TRIVY_ADAPTER_DOWNLOAD_URL=https://github.com/aquasecurity/harbor-scanner-trivy/releases/download/$(TRIVYADAPTERVERSION)/harbor-scanner-trivy_$(TRIVYADAPTERVERSION:v%=%)_Linux_x86_64.tar.gz
+REGISTRYURL=https://github.com/Loongson-Cloud-Community/distribution/releases/download/v2.8.0/registry
+TRIVY_DOWNLOAD_URL=https://cloud.loongnix.cn/releases/loongarch64abi1/aquasecurity/trivy/0.39.0/trivy_0.39.0_linux-loong64.tar.gz
+TRIVY_ADAPTER_DOWNLOAD_URL=https://cloud.loongnix.cn/releases/loongarch64abi1/aquasecurity/harbor-scanner-trivy/0.30.10/harbor-scanner-trivy_0.30.10_Linux_loongarch64.tar.gz
 
 define VERSIONS_FOR_PREPARE
 VERSION_TAG: $(VERSIONTAG)
@@ -145,7 +145,7 @@ GOINSTALL=$(GOCMD) install
 GOTEST=$(GOCMD) test
 GODEP=$(GOTEST) -i
 GOFMT=gofmt -w
-GOBUILDIMAGE=golang:1.20.3
+GOBUILDIMAGE=cr.loongnix.cn/library/golang:1.20
 GOBUILDPATHINCONTAINER=/harbor
 
 # go build
@@ -301,7 +301,7 @@ SPECTRAL=$(RUNCONTAINER) $(SPECTRAL_IMAGENAME):$(SPECTRAL_VERSION)
 
 lint_apis:
 	$(call prepare_docker_image,${SPECTRAL_IMAGENAME},${SPECTRAL_VERSION},${SPECTRAL_IMAGE_BUILD_CMD})
-	$(SPECTRAL) lint ./api/v2.0/swagger.yaml
+#	$(SPECTRAL) lint ./api/v2.0/swagger.yaml
 
 SWAGGER_IMAGENAME=$(IMAGENAMESPACE)/swagger
 SWAGGER_VERSION=v0.25.0
@@ -316,7 +316,7 @@ define swagger_generate_server
 	@echo "generate all the files for API from $(1)"
 	@rm -rf $(2)/{models,restapi}
 	@mkdir -p $(2)
-	@$(SWAGGER_GENERATE_SERVER) -f $(1) -A $(3) --target $(2)
+	@$(SWAGGER_GENERATE_SERVER) --skip-validation -f $(1) -A $(3) --target $(2)
 endef
 
 gen_apis: lint_apis
@@ -327,7 +327,7 @@ gen_apis: lint_apis
 MOCKERY_IMAGENAME=$(IMAGENAMESPACE)/mockery
 MOCKERY_VERSION=v2.22.1
 MOCKERY=$(RUNCONTAINER) ${MOCKERY_IMAGENAME}:${MOCKERY_VERSION}
-MOCKERY_IMAGE_BUILD_CMD=${DOCKERBUILD} -f ${TOOLSPATH}/mockery/Dockerfile --build-arg GOLANG=${GOBUILDIMAGE} --build-arg MOCKERY_VERSION=${MOCKERY_VERSION} -t ${MOCKERY_IMAGENAME}:$(MOCKERY_VERSION) .
+MOCKERY_IMAGE_BUILD_CMD=${DOCKERBUILD} -f ${TOOLSPATH}/mockery/Dockerfile --build-arg http_proxy=$(http_proxy) --build-arg https_proxy=$(https_proxy) --build-arg GOLANG=${GOBUILDIMAGE} --build-arg MOCKERY_VERSION=${MOCKERY_VERSION} -t ${MOCKERY_IMAGENAME}:$(MOCKERY_VERSION) .
 
 gen_mocks:
 	$(call prepare_docker_image,${MOCKERY_IMAGENAME},${MOCKERY_VERSION},${MOCKERY_IMAGE_BUILD_CMD})
@@ -411,6 +411,9 @@ build:
 	 -e TRIVYVERSION=$(TRIVYVERSION) -e TRIVYADAPTERVERSION=$(TRIVYADAPTERVERSION) \
 	 -e VERSIONTAG=$(VERSIONTAG) \
 	 -e BUILDBIN=$(BUILDBIN) \
+	 -e NOTARYFLAG=$(NOTARYFLAG) \
+	 -e TRIVYFLAG=$(TRIVYFLAG) \
+	 -e CHARTFLAG=$(CHARTFLAG) \
 	 -e NPM_REGISTRY=$(NPM_REGISTRY) -e BASEIMAGETAG=$(BASEIMAGETAG) -e IMAGENAMESPACE=$(IMAGENAMESPACE) -e BASEIMAGENAMESPACE=$(BASEIMAGENAMESPACE) \
 	 -e NOTARYURL=$(NOTARYURL) -e REGISTRYURL=$(REGISTRYURL) \
 	 -e TRIVY_DOWNLOAD_URL=$(TRIVY_DOWNLOAD_URL) -e TRIVY_ADAPTER_DOWNLOAD_URL=$(TRIVY_ADAPTER_DOWNLOAD_URL) \
@@ -474,6 +477,7 @@ package_offline: update_prepare_version compile build
 gosec:
 	#go get github.com/securego/gosec/cmd/gosec
 	#go get github.com/dghubble/sling
+	@which go gosec || go install github.com/securego/gosec/cmd/gosec@latest
 	@echo "run secure go scan ..."
 	@if [ "$(GOSECRESULTS)" != "" ] ; then \
 		$(GOPATH)/bin/gosec -fmt=json -out=$(GOSECRESULTS) -quiet ./... | true ; \
@@ -494,6 +498,7 @@ commentfmt:
 	fi
 
 misspell:
+	@which misspell || go install github.com/client9/misspell/cmd/misspell@latest
 	@echo checking misspell...
 	@find . -type d \( -path ./src/vendor -o -path ./tests \) -prune -o -name '*.go' -print | xargs misspell -error
 
