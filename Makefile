@@ -76,44 +76,45 @@ CHECKENVCMD=checkenv.sh
 # parameters
 REGISTRYSERVER=
 REGISTRYPROJECTNAME=goharbor
-DEVFLAG=true
-TRIVYFLAG=false
+DEVFLAG=false
+TRIVYFLAG=true
 HTTPPROXY=
-BUILDBIN=true
+BUILDBIN=false
 NPM_REGISTRY=https://registry.npmjs.org
 BUILDTARGET=build
 GEN_TLS=
 
 # version prepare
 # for docker image tag
-VERSIONTAG=dev
+VERSIONTAG=v2.10.3
 # for base docker image tag
 BUILD_BASE=true
 PUSHBASEIMAGE=false
 BASEIMAGETAG=dev
 BUILDBASETARGET=trivy-adapter core db jobservice log nginx portal prepare redis registry registryctl exporter
-IMAGENAMESPACE=goharbor
-BASEIMAGENAMESPACE=goharbor
+IMAGENAMESPACE=lcr.loongnix.cn/goharbor
+BASEIMAGENAMESPACE=lcr.loongnix.cn/goharbor
 # #input true/false only
-PULL_BASE_FROM_DOCKERHUB=true
+PULL_BASE_FROM_DOCKERHUB=false
 
 # for harbor package name
-PKGVERSIONTAG=dev
+PKGVERSIONTAG=v2.10.3
 
 PREPARE_VERSION_NAME=versions
 
 #versions
-REGISTRYVERSION=v2.8.3-patch-redis
+REGISTRYVERSION=v2.8.3
 TRIVYVERSION=v0.52.2
 TRIVYADAPTERVERSION=v0.30.23
 
 # version of registry for pulling the source code
 REGISTRY_SRC_TAG=v2.8.3
 
+LOONGARCH_CLOUD_URL=10.130.0.141
 # dependency binaries
-REGISTRYURL=https://storage.googleapis.com/harbor-builds/bin/registry/release-${REGISTRYVERSION}/registry
-TRIVY_DOWNLOAD_URL=https://github.com/aquasecurity/trivy/releases/download/$(TRIVYVERSION)/trivy_$(TRIVYVERSION:v%=%)_Linux-64bit.tar.gz
-TRIVY_ADAPTER_DOWNLOAD_URL=https://github.com/aquasecurity/harbor-scanner-trivy/releases/download/$(TRIVYADAPTERVERSION)/harbor-scanner-trivy_$(TRIVYADAPTERVERSION:v%=%)_Linux_x86_64.tar.gz
+REGISTRYURL=http://${LOONG_CLOUD_URL}/releases/loongarch64/distribution/distribution/2.8.3/registry
+TRIVY_DOWNLOAD_URL=http://${LOONGARCH_CLOUD_URL}/releases/loongarch64/aquasecurity/trivy/0.52.2/trivy_0.52.2_Linux-LOONG64.tar.gz
+TRIVY_ADAPTER_DOWNLOAD_URL=http://${LOONGARCH_CLOUD_URL}/releases/loongarch64/aquasecurity/harbor-scanner-trivy/0.30.23/harbor-scanner-trivy_0.30.23_Linux_loongarch64.tar.gz
 
 define VERSIONS_FOR_PREPARE
 VERSION_TAG: $(VERSIONTAG)
@@ -140,7 +141,7 @@ GOINSTALL=$(GOCMD) install
 GOTEST=$(GOCMD) test
 GODEP=$(GOTEST) -i
 GOFMT=gofmt -w
-GOBUILDIMAGE=golang:1.22.4
+GOBUILDIMAGE=lcr.loongnix.cn/library/golang:1.22
 GOBUILDPATHINCONTAINER=/harbor
 
 # go build
